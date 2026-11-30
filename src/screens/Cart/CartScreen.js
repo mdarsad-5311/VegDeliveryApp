@@ -18,8 +18,6 @@ import { CartItemCard, CouponSection, BillSummaryCard } from '../../components/c
 export const CartScreen = ({ navigation }) => {
   const {
     cart,
-    backendCart,
-    isCartLoading,
     fetchBackendCart,
     isAuthenticated,
     cartCount,

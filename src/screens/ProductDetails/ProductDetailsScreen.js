@@ -29,7 +29,6 @@ import {
 import {
   productAPI,
   normalizeProduct,
-  formatApiError,
 } from '../../services';
 
 export const ProductDetailsScreen = ({ navigation, route }) => {
@@ -61,7 +60,6 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
   const [product, setProduct] = useState(initialProduct);
   const [isLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [apiError, setApiError] = useState(null);
   const [heroImageError, setHeroImageError] = useState(false);
 
   // Fetch fresh product detail from backend
@@ -75,7 +73,6 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
       } else if (!product || !product.name) {
         setIsLoading(true);
       }
-      setApiError(null);
 
       try {
         const res = await productAPI.getById(targetId);
@@ -83,11 +80,8 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
           const normalized = normalizeProduct(res.data);
           setProduct(normalized);
         }
-      } catch (err) {
-        // Only set error if we have no product to display
-        if (!product || !product.name) {
-          setApiError(formatApiError(err));
-        }
+      } catch (_err) {
+        // Fallback to initial local product if network error occurs
       } finally {
         setIsLoading(false);
         setRefreshing(false);

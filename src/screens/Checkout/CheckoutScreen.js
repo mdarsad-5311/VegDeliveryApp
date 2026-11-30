@@ -17,6 +17,48 @@ import useAppContext from '../../hooks/useAppContext';
 import RazorpayCheckout from 'react-native-razorpay';
 import { paymentAPI } from '../../services/api';
 
+const FALLBACK_SLOTS_BY_DATE = {
+  today: [
+    {
+      id: 'instant',
+      badge: 'FASTEST',
+      title: '⚡ Instant Delivery',
+      time: '20 - 30 mins',
+      desc: 'Farm fresh harvest right to your doorstep',
+    },
+    {
+      id: 'today_evening',
+      badge: 'POPULAR',
+      title: '🌅 Evening Slot',
+      time: '6:00 PM - 8:00 PM',
+      desc: 'Hand-picked for dinner cooking',
+    },
+  ],
+  tomorrow: [
+    {
+      id: 'tomorrow_morning',
+      badge: 'EARLIEST',
+      title: '☀️ Morning Slot',
+      time: '7:00 AM - 9:00 AM',
+      desc: 'Fresh dawn harvest straight from farms',
+    },
+    {
+      id: 'tomorrow_afternoon',
+      badge: 'FLEXIBLE',
+      title: '🌤️ Afternoon Slot',
+      time: '1:00 PM - 3:00 PM',
+      desc: 'Delivered before lunchtime cooking',
+    },
+    {
+      id: 'tomorrow_evening',
+      badge: 'EVENING',
+      title: '🌅 Evening Slot',
+      time: '6:00 PM - 8:00 PM',
+      desc: 'Relaxed evening doorstep drop',
+    },
+  ],
+};
+
 export const CheckoutScreen = ({ navigation }) => {
   const {
     cart,
@@ -56,48 +98,6 @@ export const CheckoutScreen = ({ navigation }) => {
     { id: 'tomorrow', label: 'Tomorrow', subLabel: 'Fresh Dawn Pick' },
   ];
 
-  const fallbackSlotsByDate = {
-    today: [
-      {
-        id: 'instant',
-        badge: 'FASTEST',
-        title: '⚡ Instant Delivery',
-        time: '20 - 30 mins',
-        desc: 'Farm fresh harvest right to your doorstep',
-      },
-      {
-        id: 'today_evening',
-        badge: 'POPULAR',
-        title: '🌅 Evening Slot',
-        time: '6:00 PM - 8:00 PM',
-        desc: 'Hand-picked for dinner cooking',
-      },
-    ],
-    tomorrow: [
-      {
-        id: 'tomorrow_morning',
-        badge: 'EARLIEST',
-        title: '☀️ Morning Slot',
-        time: '7:00 AM - 9:00 AM',
-        desc: 'Fresh dawn harvest straight from farms',
-      },
-      {
-        id: 'tomorrow_afternoon',
-        badge: 'FLEXIBLE',
-        title: '🌤️ Afternoon Slot',
-        time: '1:00 PM - 3:00 PM',
-        desc: 'Delivered before lunchtime cooking',
-      },
-      {
-        id: 'tomorrow_evening',
-        badge: 'EVENING',
-        title: '🌅 Evening Slot',
-        time: '6:00 PM - 8:00 PM',
-        desc: 'Relaxed evening doorstep drop',
-      },
-    ],
-  };
-
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const tomorrowStr = useMemo(() => {
     const d = new Date();
@@ -115,7 +115,7 @@ export const CheckoutScreen = ({ navigation }) => {
       if (matched.length > 0) return matched;
       return deliverySlots;
     }
-    return fallbackSlotsByDate[selectedDate] || [];
+    return FALLBACK_SLOTS_BY_DATE[selectedDate] || [];
   }, [deliverySlots, selectedDate, todayStr, tomorrowStr]);
 
   // Keep selected slot in sync when active slots change

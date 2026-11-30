@@ -823,7 +823,7 @@ export const orderAPI = {
     }),
 };
 
-// Payment Endpoints (Step 9 & Phase 3D Razorpay)
+// Payment Endpoints
 export const paymentAPI = {
   // Initiate payment: POST /api/payments/initiate/
   initiate: payload =>

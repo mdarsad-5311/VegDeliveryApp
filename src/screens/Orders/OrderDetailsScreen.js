@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Alert,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import colors from '../../constants/colors';
@@ -24,7 +23,6 @@ export const OrderDetailsScreen = ({ route, navigation }) => {
     cancelOrder,
     reorder,
     fetchOrderDetails,
-    isOrdersLoading,
     isAuthenticated,
   } = useAppContext();
 

@@ -683,7 +683,9 @@ export const AppProvider = ({ children }) => {
           ? 0
           : 50;
 
-      const existingKey = Object.keys(cart).find(k => k == product.id);
+      const existingKey = Object.keys(cart).find(
+        k => String(k) === String(product.id),
+      );
       const existing = existingKey ? cart[existingKey] : null;
       const wasExisting = !!existing;
       const currentQty = existing ? existing.quantity : 0;
@@ -779,7 +781,9 @@ export const AppProvider = ({ children }) => {
   const updateCartQuantity = useCallback(
     (productId, quantity) => {
       if (!productId) return;
-      const existingKey = Object.keys(cart).find(k => k == productId);
+      const existingKey = Object.keys(cart).find(
+        k => String(k) === String(productId),
+      );
       const existing = existingKey ? cart[existingKey] : null;
 
       setCart(prev => {
@@ -824,7 +828,9 @@ export const AppProvider = ({ children }) => {
   const removeFromCart = useCallback(
     productId => {
       if (!productId) return;
-      const existingKey = Object.keys(cart).find(k => k == productId);
+      const existingKey = Object.keys(cart).find(
+        k => String(k) === String(productId),
+      );
       const existing = existingKey ? cart[existingKey] : null;
       if (!existing) return;
       if (existing.quantity <= 1) {
@@ -886,7 +892,9 @@ export const AppProvider = ({ children }) => {
   const removeCartItem = useCallback(
     productId => {
       if (!productId) return;
-      const existingKey = Object.keys(cart).find(k => k == productId);
+      const existingKey = Object.keys(cart).find(
+        k => String(k) === String(productId),
+      );
       const existing = existingKey ? cart[existingKey] : null;
 
       setCart(prev => {

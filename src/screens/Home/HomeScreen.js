@@ -48,7 +48,6 @@ export const HomeScreen = ({ navigation }) => {
   const [recommendedProducts, setRecommendedProducts] = useState(RECOMMENDED_PRODUCTS);
 
   // Loading & Error States
-  const [isLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [apiError, setApiError] = useState(null);
 
@@ -70,8 +69,6 @@ export const HomeScreen = ({ navigation }) => {
   const fetchCatalogData = useCallback(async (isPullRefresh = false) => {
     if (isPullRefresh) {
       setRefreshing(true);
-    } else {
-      setIsLoading(true);
     }
     setApiError(null);
 
@@ -121,7 +118,6 @@ export const HomeScreen = ({ navigation }) => {
     } catch (err) {
       setApiError(formatApiError(err));
     } finally {
-      setIsLoading(false);
       setRefreshing(false);
     }
   }, []);
