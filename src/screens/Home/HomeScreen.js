@@ -48,8 +48,10 @@ export const HomeScreen = ({ navigation }) => {
   const [recommendedProducts, setRecommendedProducts] = useState(RECOMMENDED_PRODUCTS);
 
   // Loading & Error States
+  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [apiError, setApiError] = useState(null);
+  const [isUsingFallbackData, setIsUsingFallbackData] = useState(true);
 
   // Search State & Race Condition Protection
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,16 +71,22 @@ export const HomeScreen = ({ navigation }) => {
   const fetchCatalogData = useCallback(async (isPullRefresh = false) => {
     if (isPullRefresh) {
       setRefreshing(true);
+    } else {
+      setIsLoading(true);
     }
     setApiError(null);
 
     try {
-      const [catRes, popRes, bestRes, recRes] = await Promise.allSettled([
+      const results = await Promise.allSettled([
         categoryAPI.getAll(),
         productAPI.getAll({ page_size: 10, ordering: '-created_at' }),
         productAPI.getFeatured({ page_size: 10 }),
         productAPI.getAll({ page_size: 20 }),
       ]);
+      const [catRes, popRes, bestRes, recRes] = results;
+
+      let loadedAnyLiveSection = false;
+      const failedResults = results.filter(res => res.status === 'rejected');
 
       if (catRes.status === 'fulfilled' && catRes.value?.data) {
         const rawCats = Array.isArray(catRes.value.data)
@@ -86,6 +94,7 @@ export const HomeScreen = ({ navigation }) => {
           : catRes.value.data.results || [];
         if (rawCats.length > 0) {
           setCategories(rawCats.map(normalizeCategory));
+          loadedAnyLiveSection = true;
         }
       }
 
@@ -95,6 +104,7 @@ export const HomeScreen = ({ navigation }) => {
           : popRes.value.data.results || [];
         if (rawPop.length > 0) {
           setPopularProducts(rawPop.map(normalizeProduct));
+          loadedAnyLiveSection = true;
         }
       }
 
@@ -104,6 +114,7 @@ export const HomeScreen = ({ navigation }) => {
           : bestRes.value.data.results || [];
         if (rawBest.length > 0) {
           setBestSellingProducts(rawBest.map(normalizeProduct));
+          loadedAnyLiveSection = true;
         }
       }
 
@@ -113,11 +124,32 @@ export const HomeScreen = ({ navigation }) => {
           : recRes.value.data.results || [];
         if (rawRec.length > 0) {
           setRecommendedProducts(rawRec.map(normalizeProduct));
+          loadedAnyLiveSection = true;
         }
       }
+
+      if (failedResults.length > 0) {
+        const firstReason = failedResults[0].reason;
+        const formatted = formatApiError(firstReason);
+        setApiError(
+          typeof formatted === 'string'
+            ? formatted
+            : 'Unable to load live catalog from server.',
+        );
+        setIsUsingFallbackData(!loadedAnyLiveSection);
+      } else {
+        setIsUsingFallbackData(!loadedAnyLiveSection);
+      }
     } catch (err) {
-      setApiError(formatApiError(err));
+      const formatted = formatApiError(err);
+      setApiError(
+        typeof formatted === 'string'
+          ? formatted
+          : 'Unable to load live catalog from server.',
+      );
+      setIsUsingFallbackData(true);
     } finally {
+      setIsLoading(false);
       setRefreshing(false);
     }
   }, []);
@@ -285,14 +317,25 @@ export const HomeScreen = ({ navigation }) => {
           onClear={() => setSearchQuery('')}
         />
 
+        {/* Live Catalog Sync Indicator */}
+        {isLoading && !refreshing ? (
+          <View style={styles.syncingBanner} testID="home-loading-banner">
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.syncingText}>Syncing live farm catalog...</Text>
+          </View>
+        ) : null}
+
         {/* API Error Notification Banner (if any) */}
         {apiError ? (
-          <View style={styles.errorBanner}>
+          <View style={styles.errorBanner} testID="home-error-banner">
             <Text style={styles.errorText}>
-              Unable to sync live catalog with backend. Showing cached items.
+              {isUsingFallbackData
+                ? `${apiError} Showing offline sample catalog.`
+                : `Some live catalog sections failed to load (${apiError}).`}
             </Text>
             <TouchableOpacity
               style={styles.retryButton}
+              testID="home-retry-button"
               onPress={() => fetchCatalogData()}>
               <Text style={styles.retryText}>Retry</Text>
             </TouchableOpacity>
@@ -531,6 +574,21 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 90,
+  },
+  syncingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  syncingText: {
+    fontSize: 11,
+    color: colors.primaryDark,
+    fontWeight: typography.weights.medium,
+    marginLeft: spacing.xs,
   },
   errorBanner: {
     flexDirection: 'row',

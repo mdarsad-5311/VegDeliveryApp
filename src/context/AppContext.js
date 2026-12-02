@@ -16,6 +16,7 @@ import {
   normalizeBackendAddress,
   normalizeBackendOrder,
   normalizeDeliverySlot,
+  resolveImageUrl,
   STORAGE_KEY_AUTH_TOKEN,
   setOnUnauthorizedCallback,
   formatApiError,
@@ -86,6 +87,68 @@ export const getEmojiForProduct = name => {
   if (lower.includes('corn') || lower.includes('bhutta')) return '🌽';
   if (lower.includes('lemon') || lower.includes('nimbu')) return '🍋';
   return '🥦';
+};
+
+const toFiniteNumber = (value, fallback = 0) => {
+  if (value === null || value === undefined || value === '') {
+    return fallback;
+  }
+  const num = typeof value === 'number' ? value : parseFloat(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+/**
+ * Normalizes backend cart items and resolves product image URLs via resolveImageUrl().
+ */
+export const normalizeServerCartItems = items => {
+  const syncedCart = {};
+  if (!Array.isArray(items)) return syncedCart;
+  items.forEach(item => {
+    if (!item || item.product_id === undefined || item.product_id === null) {
+      return;
+    }
+    const resolvedImage = resolveImageUrl(item.product_image);
+    const quantity = Math.max(1, parseInt(item.quantity, 10) || 1);
+    const effectivePrice = toFiniteNumber(
+      item.effective_price ?? item.price ?? item.product_price,
+      0,
+    );
+    const regularPrice = toFiniteNumber(item.price, effectivePrice);
+    const originalPrice = regularPrice > effectivePrice ? regularPrice : null;
+    const itemSubtotal = toFiniteNumber(
+      item.item_subtotal ?? item.subtotal,
+      effectivePrice * quantity,
+    );
+    const unit = item.unit || '1 kg';
+
+    syncedCart[item.product_id] = {
+      cartItemId: item.id,
+      product: {
+        id: item.product_id,
+        name: item.product_name || 'Fresh Vegetable',
+        slug: item.product_slug,
+        price: effectivePrice,
+        originalPrice,
+        unit,
+        availableStock:
+          typeof item.stock_quantity === 'number'
+            ? item.stock_quantity
+            : undefined,
+        inStock:
+          item.is_available !== undefined
+            ? Boolean(item.is_available)
+            : undefined,
+        image: resolvedImage,
+        imageUrl: resolvedImage,
+        emoji: getEmojiForProduct(item.product_name),
+        accentColor: '#E8F5E9',
+      },
+      unit,
+      quantity,
+      itemSubtotal,
+    };
+  });
+  return syncedCart;
 };
 
 export const ORDER_STAGES = [
@@ -614,10 +677,13 @@ export const AppProvider = ({ children }) => {
   // Calculate total price of cart items (authoritative backend totals when authenticated)
   const cartSubtotal = useMemo(() => {
     if (isAuthenticated && backendCart && backendCart.subtotal !== undefined) {
-      return parseFloat(backendCart.subtotal) || 0;
+      return toFiniteNumber(backendCart.subtotal, 0);
     }
     return Object.values(cart).reduce(
-      (sum, item) => sum + (item.product?.price || 0) * (item.quantity || 0),
+      (sum, item) =>
+        sum +
+        toFiniteNumber(item.product?.price, 0) *
+          (parseInt(item.quantity, 10) || 0),
       0,
     );
   }, [isAuthenticated, backendCart, cart]);
@@ -626,7 +692,7 @@ export const AppProvider = ({ children }) => {
   const deliveryFee = useMemo(() => {
     if (isAuthenticated) {
       if (backendCart && backendCart.delivery_charge !== undefined) {
-        return parseFloat(backendCart.delivery_charge) || 0;
+        return toFiniteNumber(backendCart.delivery_charge, 0);
       }
       return 0;
     }
@@ -637,7 +703,7 @@ export const AppProvider = ({ children }) => {
 
   const cartTotal = useMemo(() => {
     if (isAuthenticated && backendCart && backendCart.final_total !== undefined) {
-      return parseFloat(backendCart.final_total) || 0;
+      return toFiniteNumber(backendCart.final_total, 0);
     }
     return Math.max(0, cartSubtotal + deliveryFee);
   }, [isAuthenticated, backendCart, cartSubtotal, deliveryFee]);
@@ -652,26 +718,7 @@ export const AppProvider = ({ children }) => {
         const serverCart = res.data;
         setBackendCart(serverCart);
         if (Array.isArray(serverCart.items)) {
-          const syncedCart = {};
-          serverCart.items.forEach(item => {
-            syncedCart[item.product_id] = {
-              cartItemId: item.id,
-              product: {
-                id: item.product_id,
-                name: item.product_name,
-                price: parseFloat(item.product_price),
-                unit: item.unit || '1 kg',
-                image: item.product_image,
-                imageUrl: item.product_image,
-                emoji: getEmojiForProduct(item.product_name),
-                accentColor: '#E8F5E9',
-              },
-              unit: item.unit || '1 kg',
-              quantity: item.quantity,
-              itemSubtotal: parseFloat(item.subtotal),
-            };
-          });
-          setCart(syncedCart);
+          setCart(normalizeServerCartItems(serverCart.items));
         }
         setIsCartLoading(false);
         return serverCart;
@@ -1916,26 +1963,7 @@ export const AppProvider = ({ children }) => {
               const serverCart = cartRes.data;
               setBackendCart(serverCart);
               if (Array.isArray(serverCart.items)) {
-                const syncedCart = {};
-                serverCart.items.forEach(item => {
-                  syncedCart[item.product_id] = {
-                    cartItemId: item.id,
-                    product: {
-                      id: item.product_id,
-                      name: item.product_name,
-                      price: parseFloat(item.product_price),
-                      unit: item.unit || '1 kg',
-                      image: item.product_image,
-                      imageUrl: item.product_image,
-                      emoji: getEmojiForProduct(item.product_name),
-                      accentColor: '#E8F5E9',
-                    },
-                    unit: item.unit || '1 kg',
-                    quantity: item.quantity,
-                    itemSubtotal: parseFloat(item.subtotal),
-                  };
-                });
-                setCart(syncedCart);
+                setCart(normalizeServerCartItems(serverCart.items));
               }
             }
             if (addrRes?.data && Array.isArray(addrRes.data)) {
@@ -2041,26 +2069,7 @@ export const AppProvider = ({ children }) => {
               const serverCart = cartRes.data;
               setBackendCart(serverCart);
               if (Array.isArray(serverCart.items)) {
-                const syncedCart = {};
-                serverCart.items.forEach(item => {
-                  syncedCart[item.product_id] = {
-                    cartItemId: item.id,
-                    product: {
-                      id: item.product_id,
-                      name: item.product_name,
-                      price: parseFloat(item.product_price),
-                      unit: item.unit || '1 kg',
-                      image: item.product_image,
-                      imageUrl: item.product_image,
-                      emoji: getEmojiForProduct(item.product_name),
-                      accentColor: '#E8F5E9',
-                    },
-                    unit: item.unit || '1 kg',
-                    quantity: item.quantity,
-                    itemSubtotal: parseFloat(item.subtotal),
-                  };
-                });
-                setCart(syncedCart);
+                setCart(normalizeServerCartItems(serverCart.items));
               }
             }
             if (addrRes?.data && Array.isArray(addrRes.data)) {

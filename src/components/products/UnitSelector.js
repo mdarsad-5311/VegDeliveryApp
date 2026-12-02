@@ -21,6 +21,7 @@ export const UnitSelector = ({
           return (
             <TouchableOpacity
               key={item.id}
+              testID={`unit-option-${item.id}`}
               style={[
                 styles.optionPill,
                 isSelected && styles.selectedPill,

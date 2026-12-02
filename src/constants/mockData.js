@@ -613,39 +613,27 @@ export const INITIAL_NOTIFICATIONS = [
 
 export const getProductUnitOptions = product => {
   if (!product) return [];
-  if (product.units && product.units.length > 0) {
-    return product.units;
+  const serverVariants = product.variants || product.units;
+  if (Array.isArray(serverVariants) && serverVariants.length > 0) {
+    return serverVariants;
   }
-  const basePrice = product.price || 30;
-  const unitStr = (product.unit || '').toLowerCase();
 
-  if (unitStr.includes('pc')) {
-    return [
-      { id: 'u1', label: '1 pc', value: '1pc', price: basePrice, multiplier: 1 },
-      { id: 'u2', label: '2 pcs', value: '2pcs', price: Math.round(basePrice * 1.9), multiplier: 1.9 },
-      { id: 'u3', label: '3 pcs', value: '3pcs', price: Math.round(basePrice * 2.8), multiplier: 2.8 },
-    ];
-  } else if (unitStr.includes('100 g')) {
-    return [
-      { id: 'u1', label: '100 g', value: '100g', price: basePrice, multiplier: 1 },
-      { id: 'u2', label: '250 g', value: '250g', price: Math.round(basePrice * 2.3), multiplier: 2.3 },
-      { id: 'u3', label: '500 g', value: '500g', price: Math.round(basePrice * 4.4), multiplier: 4.4 },
-    ];
-  } else if (unitStr.includes('250 g')) {
-    return [
-      { id: 'u1', label: '250 g', value: '250g', price: basePrice, multiplier: 1 },
-      { id: 'u2', label: '500 g', value: '500g', price: Math.round(basePrice * 1.9), multiplier: 1.9 },
-      { id: 'u3', label: '1 kg', value: '1kg', price: Math.round(basePrice * 3.6), multiplier: 3.6 },
-    ];
-  } else {
-    // Default 500g / 1kg / 2kg / 5kg
-    return [
-      { id: 'u1', label: '500 g', value: '500g', price: Math.round(basePrice * 0.55), multiplier: 0.55 },
-      { id: 'u2', label: '1 kg', value: '1kg', price: basePrice, multiplier: 1 },
-      { id: 'u3', label: '2 kg', value: '2kg', price: Math.round(basePrice * 1.9), multiplier: 1.9 },
-      { id: 'u4', label: '5 kg', value: '5kg', price: Math.round(basePrice * 4.5), multiplier: 4.5 },
-    ];
-  }
+  const canonicalUnit = product.unit || '1 kg';
+  const parsedPrice =
+    typeof product.price === 'number'
+      ? product.price
+      : parseFloat(product.price);
+  const canonicalPrice = Number.isFinite(parsedPrice) ? parsedPrice : 0;
+
+  return [
+    {
+      id: 'canonical',
+      label: canonicalUnit,
+      value: canonicalUnit,
+      price: canonicalPrice,
+      multiplier: 1,
+    },
+  ];
 };
 
 export const getProductStockInfo = product => {

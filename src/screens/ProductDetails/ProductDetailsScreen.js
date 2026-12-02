@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -57,37 +57,51 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
   }, [productParam, productIdParam]);
 
   // Live product state
+  const targetProductId = productIdParam ?? initialProduct?.id;
   const [product, setProduct] = useState(initialProduct);
   const [isLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [heroImageError, setHeroImageError] = useState(false);
+  const latestFetchIdRef = useRef(0);
+  const hasProductPreviewRef = useRef(Boolean(initialProduct?.name));
 
-  // Fetch fresh product detail from backend
+  // Sync preview product and reset image error only when route params change
+  useEffect(() => {
+    setProduct(initialProduct);
+    setHeroImageError(false);
+    hasProductPreviewRef.current = Boolean(initialProduct?.name);
+  }, [initialProduct]);
+
+  // Fetch fresh product detail from backend when targetProductId changes or on manual refresh
   const fetchProductDetail = useCallback(
     async (isPullRefresh = false) => {
-      const targetId = productIdParam || product?.id;
-      if (!targetId) return;
+      if (!targetProductId) return;
 
+      const reqId = ++latestFetchIdRef.current;
       if (isPullRefresh) {
         setRefreshing(true);
-      } else if (!product || !product.name) {
+      } else if (!hasProductPreviewRef.current) {
         setIsLoading(true);
       }
 
       try {
-        const res = await productAPI.getById(targetId);
-        if (res.data) {
+        const res = await productAPI.getById(targetProductId);
+        if (reqId === latestFetchIdRef.current && res?.data) {
           const normalized = normalizeProduct(res.data);
           setProduct(normalized);
+          setHeroImageError(false);
+          hasProductPreviewRef.current = Boolean(normalized?.name);
         }
       } catch (_err) {
-        // Fallback to initial local product if network error occurs
+        // Fallback to initial/current local product if network error occurs
       } finally {
-        setIsLoading(false);
-        setRefreshing(false);
+        if (reqId === latestFetchIdRef.current) {
+          setIsLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [productIdParam, product],
+    [targetProductId],
   );
 
   useEffect(() => {
@@ -116,7 +130,7 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
   }, [product, unitOptions]);
 
   // 4. Price & Discount Calculations
-  const unitPrice = selectedUnit ? selectedUnit.price : product.price || 30;
+  const unitPrice = selectedUnit ? selectedUnit.price : product.price ?? 0;
   const totalPrice = unitPrice * quantity;
 
   const hasDiscount = Boolean(
@@ -344,8 +358,8 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
               <Text style={styles.sectionHeading}>Choose Pack Size:</Text>
               <UnitSelector
                 options={unitOptions}
-                selectedUnit={selectedUnit}
-                onSelectUnit={handleUnitSelect}
+                selectedOption={selectedUnit}
+                onSelectOption={handleUnitSelect}
               />
             </View>
 
