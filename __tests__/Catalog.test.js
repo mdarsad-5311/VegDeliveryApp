@@ -190,9 +190,17 @@ describe('Phase 3A: Product Catalog API & Normalization Suite', () => {
       expect(resolved.startsWith('http://') || resolved.startsWith('https://')).toBe(true);
     });
 
-    it('preserves valid absolute http/https URLs', () => {
+    it('preserves valid absolute http/https URLs and upgrades PythonAnywhere HTTP to HTTPS', () => {
       const url = 'https://cdn.freshveg.in/images/carrots.png';
       expect(resolveImageUrl(url)).toBe(url);
+
+      expect(
+        resolveImageUrl('http://mdarsad5311.pythonanywhere.com/media/products/carrot.jpg'),
+      ).toBe('https://mdarsad5311.pythonanywhere.com/media/products/carrot.jpg');
+
+      expect(resolveImageUrl('/media/products/carrot.jpg')).toBe(
+        'https://mdarsad5311.pythonanywhere.com/media/products/carrot.jpg',
+      );
     });
 
     it('returns null for empty, null, or invalid image URIs', () => {

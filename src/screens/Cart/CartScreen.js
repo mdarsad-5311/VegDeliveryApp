@@ -13,7 +13,7 @@ import colors from '../../constants/colors';
 import typography from '../../constants/typography';
 import { spacing, borderRadius } from '../../constants/theme';
 import useAppContext from '../../hooks/useAppContext';
-import { CartItemCard, CouponSection, BillSummaryCard } from '../../components/cart';
+import { CartItemCard, BillSummaryCard } from '../../components/cart';
 
 export const CartScreen = ({ navigation }) => {
   const {
@@ -27,9 +27,6 @@ export const CartScreen = ({ navigation }) => {
     addToCart,
     removeFromCart,
     removeCartItem,
-    appliedCoupon,
-    applyCoupon,
-    removeCoupon,
   } = useAppContext();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -183,10 +180,12 @@ export const CartScreen = ({ navigation }) => {
               <View style={styles.freeDeliveryBanner}>
                 <View style={styles.meterHeader}>
                   <Text style={styles.meterIcon}>
-                    {cartSubtotal >= freeDeliveryThreshold ? '🎉' : '🚚'}
+                    {deliveryFee === 0 || cartSubtotal >= freeDeliveryThreshold
+                      ? '🎉'
+                      : '🚚'}
                   </Text>
                   <Text style={styles.freeDeliveryText}>
-                    {cartSubtotal >= freeDeliveryThreshold ? (
+                    {deliveryFee === 0 || cartSubtotal >= freeDeliveryThreshold ? (
                       <Text>
                         You unlocked <Text style={styles.boldGreen}>FREE Delivery!</Text>
                       </Text>
@@ -203,7 +202,13 @@ export const CartScreen = ({ navigation }) => {
                   <View
                     style={[
                       styles.progressBarFill,
-                      { width: `${Math.round(progressRatio * 100)}%` },
+                      {
+                        width: `${
+                          deliveryFee === 0
+                            ? 100
+                            : Math.round(progressRatio * 100)
+                        }%`,
+                      },
                     ]}
                   />
                 </View>
@@ -234,19 +239,10 @@ export const CartScreen = ({ navigation }) => {
                 ))}
               </View>
 
-              {/* Coupon Section */}
-              <CouponSection
-                appliedCoupon={appliedCoupon}
-                onApplyCoupon={applyCoupon}
-                onRemoveCoupon={removeCoupon}
-                subtotal={cartSubtotal}
-              />
-
               {/* Bill Details */}
               <BillSummaryCard
                 subtotal={cartSubtotal}
                 deliveryFee={deliveryFee}
-                appliedCoupon={appliedCoupon}
                 grandTotal={grandTotal}
               />
 

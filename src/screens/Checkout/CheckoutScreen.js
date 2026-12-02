@@ -17,6 +17,8 @@ import useAppContext from '../../hooks/useAppContext';
 import RazorpayCheckout from 'react-native-razorpay';
 import { paymentAPI } from '../../services/api';
 
+const ONLINE_PAYMENTS_ENABLED = false;
+
 const FALLBACK_SLOTS_BY_DATE = {
   today: [
     {
@@ -64,7 +66,8 @@ export const CheckoutScreen = ({ navigation }) => {
     cart,
     cartCount,
     cartSubtotal,
-    appliedCoupon,
+    deliveryFee,
+    cartTotal,
     selectedAddress,
     placeOrder,
     deliverySlots,
@@ -74,9 +77,10 @@ export const CheckoutScreen = ({ navigation }) => {
   } = useAppContext();
 
   const cartList = Object.values(cart);
-  const deliveryFee = cartSubtotal >= 199 || cartSubtotal === 0 ? 0 : 30;
-  const couponDiscount = appliedCoupon ? appliedCoupon.discount : 0;
-  const grandTotal = Math.max(0, cartSubtotal + deliveryFee - couponDiscount);
+  const grandTotal = Math.max(
+    0,
+    cartTotal !== undefined ? cartTotal : cartSubtotal + deliveryFee,
+  );
 
   // Delivery Date & Slot Selection
   const [selectedDate, setSelectedDate] = useState('today'); // 'today' | 'tomorrow'
@@ -131,9 +135,9 @@ export const CheckoutScreen = ({ navigation }) => {
     }
   }, [activeSlots, selectedSlot]);
 
-  // Payment method selection
+  // Payment method selection (COD active for initial release; online methods gated)
   const [selectedPayment, setSelectedPayment] = useState('cod');
-  const paymentMethods = [
+  const allPaymentMethods = [
     {
       id: 'cod',
       icon: '💵',
@@ -152,17 +156,20 @@ export const CheckoutScreen = ({ navigation }) => {
       id: 'card',
       icon: '💳',
       title: 'Credit / Debit Card',
-      subtitle: 'Visa, MasterCard, RuPay (Placeholder)',
+      subtitle: 'Visa, MasterCard, RuPay',
       recommended: false,
     },
     {
       id: 'netbanking',
       icon: '🏦',
       title: 'Net Banking & Wallets',
-      subtitle: 'All major Indian banks supported (Placeholder)',
+      subtitle: 'All major Indian banks supported',
       recommended: false,
     },
   ];
+  const paymentMethods = ONLINE_PAYMENTS_ENABLED
+    ? allPaymentMethods
+    : allPaymentMethods.filter(m => m.id === 'cod');
 
   // Validation & Order Placement
   const handlePlaceOrder = async () => {
@@ -251,8 +258,6 @@ export const CheckoutScreen = ({ navigation }) => {
         itemsCount: cartCount,
         subtotal: cartSubtotal,
         deliveryFee,
-        discount: couponDiscount,
-        coupon: appliedCoupon,
         grandTotal,
         date: activeDateObj?.label || 'Today',
         slot: activeSlotObj?.time || activeSlotObj?.title || 'Instant (20-30 mins)',
@@ -262,15 +267,15 @@ export const CheckoutScreen = ({ navigation }) => {
         slotId: activeSlotObj?.backendId || activeSlotObj?.id,
         deliverySlot: activeSlotObj,
         payment: activePaymentObj?.title || 'Cash on Delivery',
-        payment_method: selectedPayment,
+        payment_method: ONLINE_PAYMENTS_ENABLED ? selectedPayment : 'cod',
         address: selectedAddress,
         address_id: selectedAddress?.backendId || selectedAddress?.id,
       };
 
       const newOrder = await placeOrder(orderData);
 
-      // If COD: order placed immediately, navigate to OrderConfirmation
-      if (selectedPayment === 'cod') {
+      // If COD or online payments disabled: navigate directly to OrderConfirmation
+      if (!ONLINE_PAYMENTS_ENABLED || selectedPayment === 'cod') {
         setPlacedOrderDetails(newOrder);
         setIsSubmitting(false);
         navigation.navigate('OrderConfirmation', {
@@ -758,17 +763,6 @@ export const CheckoutScreen = ({ navigation }) => {
                   <Text style={styles.breakdownLabel}>Eco-Friendly Packaging</Text>
                   <Text style={styles.freeText}>FREE</Text>
                 </View>
-
-                {appliedCoupon && couponDiscount > 0 && (
-                  <View style={styles.breakdownRow}>
-                    <Text style={[styles.breakdownLabel, styles.discountText]}>
-                      Promo Discount ({appliedCoupon.code})
-                    </Text>
-                    <Text style={[styles.breakdownValue, styles.discountText]}>
-                      −₹{couponDiscount}
-                    </Text>
-                  </View>
-                )}
 
                 <View style={styles.divider} />
 

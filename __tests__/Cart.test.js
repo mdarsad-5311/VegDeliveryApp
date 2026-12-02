@@ -13,7 +13,13 @@
 
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { AppProvider, DEFAULT_DELIVERY_CHARGE, FREE_DELIVERY_THRESHOLD } from '../src/context/AppContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  AppProvider,
+  DEFAULT_DELIVERY_CHARGE,
+  FREE_DELIVERY_THRESHOLD,
+  STORAGE_KEY_FAVORITES,
+} from '../src/context/AppContext';
 import useAppContext from '../src/hooks/useAppContext';
 
 // Sample mock product fixtures
@@ -212,5 +218,55 @@ describe('Shopping Cart Feature Unit Tests', () => {
       contextRef.hideToast();
     });
     expect(contextRef.toast.visible).toBe(false);
+  });
+
+  test('10. Client-only coupons (FRESH20, FRESHFARM, HARVEST) are disabled with zero discount', async () => {
+    await ReactTestRenderer.act(async () => {
+      contextRef.addToCart(mockProductTomato, 5); // 200
+    });
+    expect(contextRef.cartSubtotal).toBe(200);
+
+    for (const code of ['FRESH20', 'FRESHFARM', 'HARVEST']) {
+      let res;
+      await ReactTestRenderer.act(async () => {
+        res = contextRef.applyCoupon(code, 200);
+      });
+      expect(res.success).toBe(false);
+      expect(contextRef.appliedCoupon).toBeNull();
+      expect(contextRef.cartTotal).toBe(200);
+    }
+  });
+
+  test('11. Authenticated checkout delivery fee relies on backend (0) instead of guest threshold', async () => {
+    await ReactTestRenderer.act(async () => {
+      await contextRef.loginUser(
+        { id: 10, full_name: 'Kiran', email: 'k@freshveg.in', phone_number: '9876543210' },
+        'tok_123',
+      );
+      contextRef.addToCart(mockProductTomato, 2); // 80 (< 199)
+    });
+
+    expect(contextRef.isAuthenticated).toBe(true);
+    expect(contextRef.cartSubtotal).toBe(80);
+    expect(contextRef.deliveryFee).toBe(0);
+    expect(contextRef.cartTotal).toBe(80);
+  });
+
+  test('12. Favorites support live numeric/string product IDs and persist to AsyncStorage', async () => {
+    await AsyncStorage.removeItem(STORAGE_KEY_FAVORITES);
+
+    await ReactTestRenderer.act(async () => {
+      contextRef.toggleFavorite(7);
+    });
+    expect(contextRef.isFavorite(7)).toBe(true);
+    expect(contextRef.isFavorite('7')).toBe(true);
+
+    const saved = JSON.parse(await AsyncStorage.getItem(STORAGE_KEY_FAVORITES));
+    expect(saved).toContain('7');
+
+    await ReactTestRenderer.act(async () => {
+      contextRef.toggleFavorite('7');
+    });
+    expect(contextRef.isFavorite(7)).toBe(false);
   });
 });

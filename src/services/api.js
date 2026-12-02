@@ -4,24 +4,34 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEY_AUTH_TOKEN = '@vegdelivery_auth_token';
 
+export const PRODUCTION_API_BASE_URL =
+  'https://mdarsad5311.pythonanywhere.com/api';
+
 /**
- * Platform-Aware API Base URL:
+ * Local development Base URL helper (available for manual dev overrides):
  * - Android Emulator: 10.0.2.2 routes to host machine localhost (127.0.0.1)
  * - iOS Simulator: localhost (127.0.0.1)
- * - Physical Device: override with your machine's LAN IP (e.g. global.__API_BASE_URL__ = 'http://192.168.1.100:8000/api')
+ */
+export const getLocalDevBaseURL = () =>
+  Platform.OS === 'android'
+    ? 'http://10.0.2.2:8000/api'
+    : 'http://localhost:8000/api';
+
+/**
+ * Active API Base URL:
+ * Defaults to the production PythonAnywhere HTTPS backend.
+ * Can be explicitly overridden (e.g. global.__API_BASE_URL__ = getLocalDevBaseURL())
  */
 export const getBaseURL = () => {
   if (global.__API_BASE_URL__) {
     return global.__API_BASE_URL__;
   }
-  return Platform.OS === 'android'
-    ? 'http://10.0.2.2:8000/api'
-    : 'http://localhost:8000/api';
+  return PRODUCTION_API_BASE_URL;
 };
 
 const apiClient = axios.create({
   baseURL: getBaseURL(),
-  timeout: 10000,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -74,7 +84,7 @@ export const formatApiError = error => {
     if (error.code === 'ECONNABORTED') {
       return 'Request timed out. Please check your internet connection.';
     }
-    return 'Unable to connect to the FreshVeg server. Please ensure the backend is running.';
+    return 'Unable to connect to the FreshVeg server. Please check your internet connection and try again.';
   }
 
   const data = error.response.data;
@@ -140,7 +150,10 @@ export const resolveImageUrl = imageUri => {
   if (!trimmed) return null;
 
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    // If running on Android emulator, rewrite localhost/127.0.0.1 to 10.0.2.2
+    if (trimmed.startsWith('http://mdarsad5311.pythonanywhere.com')) {
+      return trimmed.replace('http://', 'https://');
+    }
+    // If running on Android emulator with a local dev server, rewrite loopback
     if (Platform.OS === 'android') {
       if (trimmed.includes('localhost:8000')) {
         return trimmed.replace('localhost:8000', '10.0.2.2:8000');

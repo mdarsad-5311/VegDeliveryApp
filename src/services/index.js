@@ -9,6 +9,8 @@ export {
   formatApiError,
   setOnUnauthorizedCallback,
   getBaseURL,
+  getLocalDevBaseURL,
+  PRODUCTION_API_BASE_URL,
   getMediaBaseURL,
   resolveImageUrl,
   getFallbackEmoji,

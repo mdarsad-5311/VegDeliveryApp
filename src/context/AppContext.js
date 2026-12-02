@@ -29,6 +29,7 @@ export const STORAGE_KEY_SELECTED_ADDRESS_ID = '@vegdelivery_selected_address_id
 export const STORAGE_KEY_ORDERS = '@vegdelivery_orders';
 export const STORAGE_KEY_USER_PROFILE = '@vegdelivery_user_profile';
 export const STORAGE_KEY_CART = '@vegdelivery_cart';
+export const STORAGE_KEY_FAVORITES = '@vegdelivery_favorites';
 
 export const DEFAULT_DELIVERY_CHARGE = 30;
 export const FREE_DELIVERY_THRESHOLD = 199;
@@ -443,8 +444,8 @@ export const AppProvider = ({ children }) => {
   // Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
 
-  // Favorites state: Set of product IDs stored as array
-  const [favorites, setFavorites] = useState(['pop-1', 'best-1']);
+  // Favorites state: persisted product IDs
+  const [favorites, setFavorites] = useState([]);
 
   // Selected delivery address
   const [addresses, setAddresses] = useState(() =>
@@ -547,10 +548,24 @@ export const AppProvider = ({ children }) => {
           }
         }
 
+        let parsedFavorites = [];
+        const storedFavoritesJson = await AsyncStorage.getItem(STORAGE_KEY_FAVORITES);
+        if (storedFavoritesJson) {
+          try {
+            const rawFavs = JSON.parse(storedFavoritesJson);
+            if (Array.isArray(rawFavs)) {
+              parsedFavorites = rawFavs.map(id => String(id));
+            }
+          } catch (e) {
+            console.warn('Failed to parse stored favorites:', e);
+          }
+        }
+
         if (!isMounted) return;
         setAddresses(parsedAddresses);
         setOrders(parsedOrders);
         setUser(parsedUser);
+        setFavorites(parsedFavorites);
         if (Object.keys(parsedCart).length > 0) {
           setCart(parsedCart);
         }
@@ -607,10 +622,13 @@ export const AppProvider = ({ children }) => {
     );
   }, [isAuthenticated, backendCart, cart]);
 
-  // Configurable delivery fee and final total
+  // Delivery fee and final total (backend cart is authoritative when authenticated)
   const deliveryFee = useMemo(() => {
-    if (isAuthenticated && backendCart && backendCart.delivery_charge !== undefined) {
-      return parseFloat(backendCart.delivery_charge) || 0;
+    if (isAuthenticated) {
+      if (backendCart && backendCart.delivery_charge !== undefined) {
+        return parseFloat(backendCart.delivery_charge) || 0;
+      }
+      return 0;
     }
     return cartSubtotal >= FREE_DELIVERY_THRESHOLD || cartSubtotal === 0
       ? 0
@@ -619,13 +637,10 @@ export const AppProvider = ({ children }) => {
 
   const cartTotal = useMemo(() => {
     if (isAuthenticated && backendCart && backendCart.final_total !== undefined) {
-      const backendFinal = parseFloat(backendCart.final_total) || 0;
-      const couponDiscount = appliedCoupon ? appliedCoupon.discount : 0;
-      return Math.max(0, backendFinal - couponDiscount);
+      return parseFloat(backendCart.final_total) || 0;
     }
-    const couponDiscount = appliedCoupon ? appliedCoupon.discount : 0;
-    return Math.max(0, cartSubtotal + deliveryFee - couponDiscount);
-  }, [isAuthenticated, backendCart, cartSubtotal, deliveryFee, appliedCoupon]);
+    return Math.max(0, cartSubtotal + deliveryFee);
+  }, [isAuthenticated, backendCart, cartSubtotal, deliveryFee]);
 
   // Fetch current user's cart from backend
   const fetchBackendCart = useCallback(async () => {
@@ -938,59 +953,12 @@ export const AppProvider = ({ children }) => {
     }
   }, [showToast, isAuthenticated]);
 
-  // Apply discount coupon
-  const applyCoupon = useCallback((code, currentSubtotal) => {
-    if (!code) return { success: false, message: 'Please enter a coupon code' };
-    const cleanCode = code.trim().toUpperCase();
-
-    if (cleanCode === 'FRESH20') {
-      const discount = Math.round((currentSubtotal || 0) * 0.2);
-      const couponObj = {
-        code: 'FRESH20',
-        label: '20% OFF New User Offer',
-        discount: Math.min(discount, 120),
-      };
-      setAppliedCoupon(couponObj);
-      return {
-        success: true,
-        message: `Coupon FRESH20 applied! Saved ₹${couponObj.discount}`,
-        coupon: couponObj,
-      };
-    }
-
-    if (cleanCode === 'FRESHFARM') {
-      const discount = Math.round((currentSubtotal || 0) * 0.15);
-      const couponObj = {
-        code: 'FRESHFARM',
-        label: '15% OFF Farm Direct',
-        discount: Math.min(discount, 80),
-      };
-      setAppliedCoupon(couponObj);
-      return {
-        success: true,
-        message: `Coupon FRESHFARM applied! Saved ₹${couponObj.discount}`,
-        coupon: couponObj,
-      };
-    }
-
-    if (cleanCode === 'HARVEST') {
-      const discount = Math.min(25, currentSubtotal || 25);
-      const couponObj = {
-        code: 'HARVEST',
-        label: 'Flat ₹25 OFF',
-        discount,
-      };
-      setAppliedCoupon(couponObj);
-      return {
-        success: true,
-        message: `Coupon HARVEST applied! Saved ₹${discount}`,
-        coupon: couponObj,
-      };
-    }
-
+  // Promo coupons disabled until backend validation is supported
+  const applyCoupon = useCallback(() => {
+    setAppliedCoupon(null);
     return {
       success: false,
-      message: 'Invalid coupon code. Try FRESH20, FRESHFARM, or HARVEST.',
+      message: 'Promo coupons are currently unavailable.',
     };
   }, []);
 
@@ -999,21 +967,28 @@ export const AppProvider = ({ children }) => {
     setAppliedCoupon(null);
   }, []);
 
-  // Toggle favorite status
+  // Toggle favorite status (persisted in AsyncStorage)
   const toggleFavorite = useCallback(productId => {
-    if (!productId) return;
+    if (productId === undefined || productId === null) return;
+    const targetId = String(productId);
     setFavorites(prev => {
-      if (prev.includes(productId)) {
-        return prev.filter(id => id !== productId);
-      }
-      return [...prev, productId];
+      const exists = prev.some(id => String(id) === targetId);
+      const next = exists
+        ? prev.filter(id => String(id) !== targetId)
+        : [...prev, targetId];
+      AsyncStorage.setItem(STORAGE_KEY_FAVORITES, JSON.stringify(next)).catch(
+        err => console.warn('Failed to persist favorites:', err),
+      );
+      return next;
     });
   }, []);
 
   // Check if item is favorite
   const isFavorite = useCallback(
     productId => {
-      return favorites.includes(productId);
+      if (productId === undefined || productId === null) return false;
+      const targetId = String(productId);
+      return favorites.some(id => String(id) === targetId);
     },
     [favorites],
   );

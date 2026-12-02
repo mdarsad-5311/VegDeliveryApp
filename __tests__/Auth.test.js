@@ -23,6 +23,8 @@ import apiClient, {
   authAPI,
   formatApiError,
   getBaseURL,
+  getLocalDevBaseURL,
+  PRODUCTION_API_BASE_URL,
 } from '../src/services/api';
 
 // Consumer component to capture context values
@@ -53,11 +55,16 @@ describe('Phase 1 Authentication & Session Unit Tests', () => {
   });
 
   // 1. API Client Base URL & Config
-  test('1. getBaseURL returns expected platform or custom URL', () => {
+  test('1. getBaseURL defaults to production HTTPS API and supports dev/custom override', () => {
     const defaultUrl = getBaseURL();
-    expect(defaultUrl).toContain('8000/api');
+    expect(defaultUrl).toBe('https://mdarsad5311.pythonanywhere.com/api');
+    expect(defaultUrl).toBe(PRODUCTION_API_BASE_URL);
+    expect(apiClient.defaults.timeout).toBe(15000);
 
-    // Custom override support for physical device
+    // Local dev URL remains separately accessible
+    expect(getLocalDevBaseURL()).toContain('8000/api');
+
+    // Custom override support
     global.__API_BASE_URL__ = 'http://192.168.1.50:8000/api';
     expect(getBaseURL()).toBe('http://192.168.1.50:8000/api');
     delete global.__API_BASE_URL__;
@@ -478,5 +485,34 @@ describe('Phase 1 Authentication & Session Unit Tests', () => {
       await AsyncStorage.getItem(STORAGE_KEY_USER_PROFILE),
     );
     expect(storedProfile.name).toBe('Guest Shopper');
+  });
+
+  // 16. Registration and Login API service endpoints
+  test('16. authAPI.register and authAPI.login call expected endpoints with payloads', async () => {
+    const postSpy = jest
+      .spyOn(apiClient, 'post')
+      .mockResolvedValueOnce({ data: { token: 'reg_tok', user: { id: 1 } } })
+      .mockResolvedValueOnce({ data: { token: 'log_tok', user: { id: 1 } } });
+
+    const regPayload = {
+      full_name: 'Kiran Patel',
+      email: 'kiran@freshveg.in',
+      mobile_number: '9876543210',
+      password: 'Password123!',
+      confirm_password: 'Password123!',
+    };
+    const regRes = await authAPI.register(regPayload);
+    expect(postSpy).toHaveBeenNthCalledWith(1, '/auth/register/', regPayload);
+    expect(regRes.data.token).toBe('reg_tok');
+
+    const loginPayload = {
+      identifier: '9876543210',
+      password: 'Password123!',
+    };
+    const loginRes = await authAPI.login(loginPayload);
+    expect(postSpy).toHaveBeenNthCalledWith(2, '/auth/login/', loginPayload);
+    expect(loginRes.data.token).toBe('log_tok');
+
+    postSpy.mockRestore();
   });
 });
