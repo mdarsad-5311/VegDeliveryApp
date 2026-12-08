@@ -9,24 +9,27 @@ import FavoritesScreen from '../screens/Favorites/FavoritesScreen';
 import ProfileScreen from '../screens/Profile/ProfileScreen';
 import colors from '../constants/colors';
 import typography from '../constants/typography';
+import AppIcon from '../components/common/AppIcon';
 import useAppContext from '../hooks/useAppContext';
 
 const Tab = createBottomTabNavigator();
 
 const TabIcon = ({ name, focused, badgeCount }) => {
   const icons = {
-    Home: '🏠',
-    Categories: '🥬',
-    Cart: '🛒',
-    Favorites: '❤️',
-    Profile: '👤',
+    Home: focused ? 'home' : 'home-outline',
+    Categories: focused ? 'grid' : 'grid-outline',
+    Cart: focused ? 'cart' : 'cart-outline',
+    Favorites: focused ? 'heart' : 'heart-outline',
+    Profile: focused ? 'person' : 'person-outline',
   };
 
   return (
     <View style={styles.iconContainer}>
-      <Text style={[styles.iconText, focused && styles.focusedIconText]}>
-        {icons[name] || '•'}
-      </Text>
+      <AppIcon
+        name={icons[name] || 'ellipse-outline'}
+        size={22}
+        color={focused ? colors.primary : colors.textSecondary}
+      />
       {badgeCount > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>

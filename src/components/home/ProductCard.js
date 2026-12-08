@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import colors from '../../constants/colors';
 import typography from '../../constants/typography';
 import { spacing, borderRadius } from '../../constants/theme';
+import AppIcon from '../common/AppIcon';
 import useAppContext from '../../hooks/useAppContext';
 
 export const ProductCard = ({
@@ -55,7 +56,11 @@ export const ProductCard = ({
           <TouchableOpacity
             onPress={() => toggleFavorite(product.id)}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.favoriteIcon}>{favorited ? '❤️' : '🤍'}</Text>
+            <AppIcon
+              name={favorited ? 'heart' : 'heart-outline'}
+              size={18}
+              color={favorited ? colors.error : colors.textSecondary}
+            />
           </TouchableOpacity>
         </View>
 
@@ -142,7 +147,11 @@ export const ProductCard = ({
           <TouchableOpacity
             onPress={() => toggleFavorite(product.id)}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.favoriteIcon}>{favorited ? '❤️' : '🤍'}</Text>
+            <AppIcon
+              name={favorited ? 'heart' : 'heart-outline'}
+              size={18}
+              color={favorited ? colors.error : colors.textSecondary}
+            />
           </TouchableOpacity>
         </View>
 

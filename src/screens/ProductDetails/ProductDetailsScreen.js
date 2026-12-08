@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import colors from '../../constants/colors';
 import typography from '../../constants/typography';
 import { spacing, borderRadius } from '../../constants/theme';
+import AppIcon from '../../components/common/AppIcon';
 import useAppContext from '../../hooks/useAppContext';
 import {
   ALL_PRODUCTS,
@@ -251,7 +252,11 @@ export const ProductDetailsScreen = ({ navigation, route }) => {
               activeOpacity={0.8}
               onPress={() => toggleFavorite(product.id)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.navIcon}>{favorited ? '❤️' : '🤍'}</Text>
+              <AppIcon
+                name={favorited ? 'heart' : 'heart-outline'}
+                size={20}
+                color={favorited ? colors.error : colors.textSecondary}
+              />
             </TouchableOpacity>
           </View>
         </View>

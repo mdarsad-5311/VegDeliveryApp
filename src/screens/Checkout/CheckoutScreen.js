@@ -325,7 +325,6 @@ export const CheckoutScreen = ({ navigation }) => {
           paymentSuccessData = await RazorpayCheckout.open(razorpayOptions);
         } else {
           // Fallback simulation in mock/test runner environments without native bridge
-          console.log('[Razorpay] Native module fallback simulation for test runner');
           paymentSuccessData = {
             razorpay_payment_id: `pay_test_${Date.now()}`,
             razorpay_order_id: effectiveOrderId,
